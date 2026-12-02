@@ -85,30 +85,39 @@ export default function Fincas() {
     navigate('/login');
   };
 
+  const parseAreaHectareas = (value) => {
+    const normalized = String(value ?? '').trim().replace(',', '.');
+    return parseFloat(normalized);
+  };
+
   const handleCreateFinca = async (e) => {
     e.preventDefault();
+    const areaTotal = parseAreaHectareas(nuevaFinca.area_total_ha);
+    if (!Number.isFinite(areaTotal) || areaTotal <= 0) {
+      alert('El área total debe ser un número mayor a 0.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
         nombre: nuevaFinca.nombre,
         ubicacion_departamento: nuevaFinca.ubicacion_departamento,
         ubicacion_municipio: nuevaFinca.ubicacion_municipio,
-        area_total_ha: parseFloat(nuevaFinca.area_total_ha)
+        area_total_ha: areaTotal
       };
 
       if (rol === 'ADMIN' && nuevaFinca.productor_id) {
-        payload.productor_id = parseInt(nuevaFinca.productor_id);
+        payload.productor_id = parseInt(nuevaFinca.productor_id, 10);
       }
 
-      const response = await axios.post(`${API_BASE_URL}/api/fincas/`, payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.post('/api/fincas/', payload);
       
       setFincas([response.data, ...fincas]);
       setIsModalOpen(false);
       setNuevaFinca({ nombre: '', ubicacion_departamento: '', ubicacion_municipio: '', area_total_ha: '', productor_id: '' });
     } catch (err) {
-      console.error("Error al crear finca:", err.response?.data);
+      console.error("Error al crear finca:", err.response?.data || err);
       const backendError = err.response?.data ? JSON.stringify(err.response.data) : '';
       alert(`Error al crear la finca. ${backendError || 'Revisa que el área sea mayor a 0 e intenta nuevamente.'}`);
     } finally {
@@ -130,27 +139,31 @@ export default function Fincas() {
 
   const handleEditFinca = async (e) => {
     e.preventDefault();
+    const areaTotal = parseAreaHectareas(editingFinca.area_total_ha);
+    if (!Number.isFinite(areaTotal) || areaTotal <= 0) {
+      alert('El área total debe ser un número mayor a 0.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
         nombre: editingFinca.nombre,
         ubicacion_departamento: editingFinca.ubicacion_departamento,
         ubicacion_municipio: editingFinca.ubicacion_municipio,
-        area_total_ha: parseFloat(editingFinca.area_total_ha)
+        area_total_ha: areaTotal
       };
 
       if (rol === 'ADMIN' && editingFinca.productor_id) {
-        payload.productor_id = parseInt(editingFinca.productor_id);
+        payload.productor_id = parseInt(editingFinca.productor_id, 10);
       }
 
-      const response = await axios.put(`${API_BASE_URL}/api/fincas/${editingFinca.id}/`, payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.put(`/api/fincas/${editingFinca.id}/`, payload);
       
       setFincas(fincas.map(f => f.id === editingFinca.id ? response.data : f));
       setIsEditModalOpen(false);
     } catch (err) {
-      console.error("Error al editar finca:", err.response?.data);
+      console.error("Error al editar finca:", err.response?.data || err);
       const backendError = err.response?.data ? JSON.stringify(err.response.data) : '';
       alert(`Error al actualizar la finca. ${backendError || 'Revisa que el área sea mayor a 0 e intenta nuevamente.'}`);
     } finally {
@@ -167,12 +180,10 @@ Esta acción eliminará permanentemente la finca y TODOS sus lotes, análisis de
     if (!confirmacion) return;
 
     try {
-      await axios.delete(`${API_BASE_URL}/api/fincas/${finca.id}/`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.delete(`/api/fincas/${finca.id}/`);
       setFincas(fincas.filter(f => f.id !== finca.id));
     } catch (err) {
-      console.error("Error al eliminar finca:", err.response?.data);
+      console.error("Error al eliminar finca:", err.response?.data || err);
       alert('Error al intentar eliminar la finca. Verifica tus permisos de red.');
     }
   };
